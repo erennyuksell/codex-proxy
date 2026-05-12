@@ -18,6 +18,8 @@ import { Hono } from "hono";
 import yaml from "js-yaml";
 import type { ProxyPool } from "../proxy/proxy-pool.js";
 import type { AccountPool } from "../auth/account-pool.js";
+import { getConfig } from "../config.js";
+import { proxyAutoAssignmentAllowed } from "../safety/conservative-mode.js";
 
 export function createProxyRoutes(proxyPool: ProxyPool, accountPool: AccountPool): Hono {
   const app = new Hono();
@@ -166,6 +168,11 @@ export function createProxyRoutes(proxyPool: ProxyPool, accountPool: AccountPool
       return c.json({ error: "accountId and proxyId are required" });
     }
 
+    if (proxyId === "auto" && !proxyAutoAssignmentAllowed(getConfig())) {
+      c.status(400);
+      return c.json({ error: "Auto proxy assignment is disabled by conservative safety settings." });
+    }
+
     // Validate proxyId is a known value
     const validSpecial = ["global", "direct", "auto"];
     if (!validSpecial.includes(proxyId) && !proxyPool.getById(proxyId)) {
@@ -192,7 +199,8 @@ export function createProxyRoutes(proxyPool: ProxyPool, accountPool: AccountPool
 
   /** Check if a proxyId is valid (special keyword or existing proxy). */
   const isValidProxyId = (proxyId: string): boolean =>
-    ["global", "direct", "auto"].includes(proxyId) || !!proxyPool.getById(proxyId);
+    (proxyId !== "auto" || proxyAutoAssignmentAllowed(getConfig())) &&
+    (["global", "direct", "auto"].includes(proxyId) || !!proxyPool.getById(proxyId));
 
   // List all accounts with their proxy assignments
   app.get("/api/proxies/assignments", (c) => {

@@ -1,14 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import { resolve } from "path";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
+const PRIVATE_SCRIPTS = ["check-update.ts", "full-update.ts", "apply-update.ts"];
+const privateScriptsPresent = PRIVATE_SCRIPTS.every((name) =>
+  existsSync(resolve(ROOT, "scripts", "build", name)),
+);
+const describeWhenPrivateScriptsPresent = privateScriptsPresent ? describe : describe.skip;
 
 function script(name: string): string {
   return readFileSync(resolve(ROOT, "scripts", "build", name), "utf-8");
 }
 
-describe("update scripts path resolution", () => {
+describeWhenPrivateScriptsPresent("update scripts path resolution", () => {
   it("resolves repository root from scripts/build", () => {
     for (const name of ["check-update.ts", "full-update.ts", "apply-update.ts", "extract-fingerprint.ts"]) {
       expect(script(name), name).toContain('const ROOT = resolve(import.meta.dirname, "..", "..");');

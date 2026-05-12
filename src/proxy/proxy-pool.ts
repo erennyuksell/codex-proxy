@@ -17,7 +17,9 @@ import {
   mkdirSync,
 } from "fs";
 import { resolve, dirname } from "path";
+import { getConfig } from "../config.js";
 import { getDataDir } from "../paths.js";
+import { proxyAutoAssignmentAllowed } from "../safety/conservative-mode.js";
 import { getTransport, type TlsTransport } from "../tls/transport.js";
 
 function getProxiesFile(): string {
@@ -215,6 +217,14 @@ export class ProxyPool {
     if (assignment === "direct") return null;
 
     if (assignment === "auto") {
+      try {
+        if (!proxyAutoAssignmentAllowed(getConfig())) {
+          return undefined;
+        }
+      } catch {
+        // Unit tests and standalone helpers may construct ProxyPool before
+        // application config is loaded; keep upstream's default auto behavior.
+      }
       return this.pickRoundRobin();
     }
 

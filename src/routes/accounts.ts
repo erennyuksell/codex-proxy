@@ -19,6 +19,7 @@ import { probeAccount, batchHealthCheck } from "../auth/health-check.js";
 import { AccountImportService } from "../services/account-import.js";
 import { AccountQueryService } from "../services/account-query.js";
 import { AccountMutationService } from "../services/account-mutation.js";
+import { liveUsageFetchesDisabled } from "../safety/conservative-mode.js";
 
 const BatchIdsSchema = z.object({ ids: z.array(z.string()).min(1) });
 const HealthCheckSchema = z.object({
@@ -50,7 +51,7 @@ export function createAccountRoutes(pool: AccountPool, scheduler: RefreshSchedul
     warmup: undefined,
     // Single-import verification: GET /codex/usage to check deactivated accounts
     // and collect quota data. Only used by importOne (manual add), not batch.
-    verifyAccount: async (token, accountId, proxyUrl) => {
+    verifyAccount: liveUsageFetchesDisabled(getConfig()) ? undefined : async (token, accountId, proxyUrl) => {
       const api = new CodexApi(token, accountId, cookieJar, null, proxyUrl);
       try {
         const usage = await api.getUsage();
@@ -181,6 +182,16 @@ export function createAccountRoutes(pool: AccountPool, scheduler: RefreshSchedul
     const id = c.req.param("id");
     const entry = pool.getEntry(id);
     if (!entry) { c.status(404); return c.json({ error: "Account not found" }); }
+    if (liveUsageFetchesDisabled(getConfig())) {
+      return c.json({
+        quota: entry.cachedQuota,
+        quotaFetchedAt: entry.quotaFetchedAt,
+        raw: null,
+        live: false,
+        disabled: true,
+        hint: "Live usage fetches are disabled by safety.disable_live_usage_fetches/conservative_mode.",
+      });
+    }
     if (entry.status !== "active") { c.status(409); return c.json({ error: `Account is ${entry.status}, cannot query quota` }); }
     try {
       const usage = await new CodexApi(entry.token, entry.accountId, cookieJar, id, proxyPool?.resolveProxyUrl(id)).getUsage();

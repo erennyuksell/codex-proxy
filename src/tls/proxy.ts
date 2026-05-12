@@ -8,6 +8,7 @@
 import { createConnection } from "net";
 import { lookup } from "dns/promises";
 import { getConfig } from "../config.js";
+import { proxyAutoDetectAllowed } from "../safety/conservative-mode.js";
 
 /**
  * Common local proxy ports to auto-detect.
@@ -78,6 +79,11 @@ export async function initProxy(): Promise<void> {
   if (config.tls.proxy_url) {
     _proxyUrl = config.tls.proxy_url;
     console.log(`[Proxy] Using configured proxy: ${_proxyUrl}`);
+    return;
+  }
+  if (!proxyAutoDetectAllowed(config)) {
+    _proxyUrl = null;
+    console.log("[Proxy] Auto-detect disabled by safety settings — direct connection");
     return;
   }
   _proxyUrl = await detectLocalProxy();

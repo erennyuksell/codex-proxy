@@ -12,6 +12,7 @@ export interface MockConfigOverrides {
   model?: Partial<AppConfig["model"]>;
   auth?: Partial<AppConfig["auth"]>;
   server?: Partial<AppConfig["server"]>;
+  safety?: Partial<AppConfig["safety"]>;
   session?: Partial<AppConfig["session"]>;
   tls?: Partial<AppConfig["tls"]>;
   quota?: Partial<AppConfig["quota"]>;
@@ -62,6 +63,17 @@ export function createMockConfig(overrides?: MockConfigOverrides): AppConfig {
       host: "0.0.0.0",
       port: 8080,
       proxy_api_key: null,
+      trust_proxy: false,
+    },
+    safety: {
+      conservative_mode: false,
+      single_account_mode: false,
+      disable_live_usage_fetches: false,
+      require_proxy_api_key: false,
+      local_only: false,
+      allow_proxy_auto_assignment: true,
+      allow_proxy_auto_detect: true,
+      allow_env_proxy: true,
     },
     session: {
       ttl_minutes: 60,
@@ -97,6 +109,7 @@ export function createMockConfig(overrides?: MockConfigOverrides): AppConfig {
     model:   { ...base.model,   ...overrides?.model },
     auth:    { ...base.auth,    ...overrides?.auth },
     server:  { ...base.server,  ...overrides?.server },
+    safety:  { ...base.safety,  ...overrides?.safety },
     session: { ...base.session, ...overrides?.session },
     tls:     { ...base.tls,     ...overrides?.tls },
     quota:   { ...base.quota,   ...overrides?.quota },

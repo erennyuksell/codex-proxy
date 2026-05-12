@@ -48,6 +48,7 @@ import { startOllamaBridge, stopOllamaBridge } from "./ollama/server.js";
 import { createOfficialAgentRoutes } from "./routes/official-agent.js";
 import { installUncaughtErrorHandlers } from "./logs/error-log.js";
 import { awaitServerListening } from "./utils/await-listening.js";
+import { validateServerSafety } from "./safety/conservative-mode.js";
 
 export interface ServerHandle {
   close: () => Promise<void>;
@@ -201,6 +202,7 @@ export async function startServer(options?: StartOptions): Promise<ServerHandle>
   const host = hasLocalOverride("server", "host")
     ? config.server.host
     : (options?.host ?? config.server.host);
+  validateServerSafety(config, host);
 
   const poolSummary = accountPool.getPoolSummary();
   const displayHost = (host === "0.0.0.0" || host === "::") ? "localhost" : host;

@@ -110,6 +110,9 @@ describe("loadMergedConfig", () => {
       expect.stringContaining("proxy_api_key"),
       "utf-8",
     );
+    const written = vi.mocked(writeFileSync).mock.calls[0]?.[1] as string;
+    expect(written).toContain("cp_");
+    expect(written).not.toContain("pwd");
   });
 });
 

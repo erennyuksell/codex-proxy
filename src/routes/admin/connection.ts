@@ -3,6 +3,7 @@ import type { AccountPool } from "../../auth/account-pool.js";
 import { getConfig } from "../../config.js";
 import { getTransport, getTransportInfo } from "../../tls/transport.js";
 import { buildHeaders } from "../../fingerprint/manager.js";
+import { liveUsageFetchesDisabled } from "../../safety/conservative-mode.js";
 
 export function createConnectionRoutes(accountPool: AccountPool): Hono {
   const app = new Hono();
@@ -60,6 +61,14 @@ export function createConnectionRoutes(accountPool: AccountPool): Hono {
         status: "skip",
         latencyMs: 0,
         detail: "Skipped (no active accounts)",
+        error: null,
+      });
+    } else if (liveUsageFetchesDisabled(getConfig())) {
+      checks.push({
+        name: "upstream",
+        status: "skip",
+        latencyMs: 0,
+        detail: "Skipped because live usage fetches are disabled",
         error: null,
       });
     } else {

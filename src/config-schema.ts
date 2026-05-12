@@ -84,11 +84,21 @@ export const ConfigSchema = z.object({
     oauth_token_endpoint: z.string().default("https://auth.openai.com/oauth/token"),
   }),
   server: z.object({
-    host: z.string().default("0.0.0.0"),
+    host: z.string().default("127.0.0.1"),
     port: z.number().min(1).max(65535).default(8080),
     proxy_api_key: z.string().nullable().default(null),
     trust_proxy: z.boolean().default(false),
   }),
+  safety: z.object({
+    conservative_mode: z.boolean().default(false),
+    single_account_mode: z.boolean().default(false),
+    disable_live_usage_fetches: z.boolean().default(false),
+    require_proxy_api_key: z.boolean().default(false),
+    local_only: z.boolean().default(false),
+    allow_proxy_auto_assignment: z.boolean().default(true),
+    allow_proxy_auto_detect: z.boolean().default(true),
+    allow_env_proxy: z.boolean().default(true),
+  }).default({}),
   logs: z.object({
     enabled: z.boolean().default(false),
     capacity: z.number().int().min(1).default(2000),

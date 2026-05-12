@@ -30,8 +30,18 @@ describe("ConfigSchema", () => {
     expect(result.api.base_url).toBe("https://chatgpt.com/backend-api");
     expect(result.api.timeout_seconds).toBe(60);
     expect(result.server.port).toBe(8080);
-    expect(result.server.host).toBe("0.0.0.0");
+    expect(result.server.host).toBe("127.0.0.1");
     expect(result.server.proxy_api_key).toBeNull();
+    expect(result.safety).toEqual({
+      conservative_mode: false,
+      single_account_mode: false,
+      disable_live_usage_fetches: false,
+      require_proxy_api_key: false,
+      local_only: false,
+      allow_proxy_auto_assignment: true,
+      allow_proxy_auto_detect: true,
+      allow_env_proxy: true,
+    });
     expect(result.auth.rotation_strategy).toBe("least_used");
     expect(result.auth.refresh_concurrency).toBe(2);
     expect(result.auth.max_concurrent_per_account).toBe(3);
@@ -71,6 +81,7 @@ describe("ConfigSchema", () => {
       model: { default: "gpt-5.4" },
       auth: { rotation_strategy: "round_robin", max_concurrent_per_account: null },
       server: { port: 3000, proxy_api_key: "sk-test" },
+      safety: { conservative_mode: true, single_account_mode: true },
       session: { ttl_minutes: 120 },
       tls: { force_http11: true },
       quota: { skip_exhausted: false },
@@ -98,6 +109,8 @@ describe("ConfigSchema", () => {
     expect(result.auth.max_concurrent_per_account).toBeNull();
     expect(result.server.port).toBe(3000);
     expect(result.server.proxy_api_key).toBe("sk-test");
+    expect(result.safety.conservative_mode).toBe(true);
+    expect(result.safety.single_account_mode).toBe(true);
     expect(result.tls.force_http11).toBe(true);
     expect(result.quota.skip_exhausted).toBe(false);
     expect(result.update.auto_update).toBe(false);

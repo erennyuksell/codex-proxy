@@ -1,3 +1,4 @@
+import { randomBytes } from "crypto";
 import { readFileSync, existsSync, writeFileSync, mkdirSync } from "fs";
 import { resolve } from "path";
 import yaml from "js-yaml";
@@ -6,6 +7,10 @@ import { getConfigDir, getDataDir } from "./paths.js";
 export function loadYaml(filePath: string): unknown {
   const content = readFileSync(filePath, "utf-8");
   return yaml.load(content);
+}
+
+function generateProxyApiKey(): string {
+  return `cp_${randomBytes(24).toString("hex")}`;
 }
 
 /** Deep merge source into target. Source values win. Arrays are replaced, not merged. */
@@ -45,8 +50,9 @@ export function loadMergedConfig(configDir?: string): {
   if (!existsSync(localPath)) {
     try {
       mkdirSync(dataDir, { recursive: true });
-      writeFileSync(localPath, "server:\n  proxy_api_key: pwd\n", "utf-8");
-      console.log("[Config] Created data/local.yaml with default proxy_api_key");
+      const proxyApiKey = generateProxyApiKey();
+      writeFileSync(localPath, `server:\n  proxy_api_key: "${proxyApiKey}"\n`, "utf-8");
+      console.log("[Config] Created data/local.yaml with generated proxy_api_key");
     } catch (err) {
       console.warn(`[Config] Failed to create data/local.yaml: ${err instanceof Error ? err.message : err}`);
     }
@@ -119,7 +125,10 @@ export function applyEnvOverrides(
   // Only apply HTTPS_PROXY env if user hasn't explicitly set proxy_url in local.yaml
   const localTls = localOverrides?.tls as Record<string, unknown> | undefined;
   const localHasProxyUrl = localTls !== undefined && "proxy_url" in localTls;
-  if (!localHasProxyUrl) {
+  const rawSafety = raw.safety as Record<string, unknown> | undefined;
+  const conservativeMode = rawSafety?.conservative_mode === true;
+  const allowEnvProxy = rawSafety?.allow_env_proxy === true || (!conservativeMode && rawSafety?.allow_env_proxy !== false);
+  if (!localHasProxyUrl && allowEnvProxy) {
     const proxyEnv = process.env.HTTPS_PROXY || process.env.https_proxy;
     if (proxyEnv) {
       if (!raw.tls) raw.tls = {};

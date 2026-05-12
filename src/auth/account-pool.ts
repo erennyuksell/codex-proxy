@@ -10,6 +10,7 @@ import { getConfig } from "../config.js";
 import { createFsPersistence } from "./account-persistence.js";
 import { AccountRegistry } from "./account-registry.js";
 import { AccountLifecycle } from "./account-lifecycle.js";
+import { assertSingleEnabledAccount, getSafetyConfig } from "../safety/conservative-mode.js";
 import type { AccountPersistence } from "./account-persistence.js";
 import type { RotationStrategyName } from "./rotation-strategy.js";
 import type {
@@ -18,6 +19,7 @@ import type {
   AcquiredAccount,
   CodexQuota,
 } from "./types.js";
+import type { AppConfig } from "../config-schema.js";
 
 export class AccountPool {
   private registry: AccountRegistry;
@@ -59,9 +61,20 @@ export class AccountPool {
     if (envToken) {
       this.addAccount(envToken);
     }
+    if (config) {
+      assertSingleEnabledAccount(config, this.registry.getAllEntries());
+    }
   }
 
   private rateLimitBackoffSeconds: number;
+
+  private getLoadedConfig(): AppConfig | null {
+    try {
+      return getConfig();
+    } catch {
+      return null;
+    }
+  }
 
   // ── Lifecycle (acquire/release) ───────────────────────────────────
 
@@ -94,7 +107,8 @@ export class AccountPool {
   }
 
   setRotationStrategy(name: "least_used" | "round_robin" | "sticky"): void {
-    this.lifecycle.setRotationStrategy(name);
+    const safety = getSafetyConfig(this.getLoadedConfig() ?? {});
+    this.lifecycle.setRotationStrategy(safety.single_account_mode || safety.conservative_mode ? "sticky" : name);
   }
 
   getDistinctPlanAccounts(): Array<{
@@ -109,7 +123,19 @@ export class AccountPool {
   // ── CRUD ──────────────────────────────────────────────────────────
 
   addAccount(token: string, refreshToken?: string | null): string {
-    return this.registry.addAccount(token, refreshToken);
+    const beforeIds = new Set(this.registry.getAllEntries().map((entry) => entry.id));
+    const id = this.registry.addAccount(token, refreshToken);
+    const config = this.getLoadedConfig();
+    if (!config) return id;
+    try {
+      assertSingleEnabledAccount(config, this.registry.getAllEntries());
+      return id;
+    } catch (err) {
+      if (!beforeIds.has(id)) {
+        this.registry.removeAccount(id);
+      }
+      throw err;
+    }
   }
 
   removeAccount(id: string): boolean {
@@ -152,7 +178,17 @@ export class AccountPool {
   }
 
   markStatus(entryId: string, status: AccountEntry["status"]): void {
+    const previousStatus = this.registry.getEntry(entryId)?.status;
     if (this.registry.markStatus(entryId, status)) {
+      const config = this.getLoadedConfig();
+      if (config) {
+        try {
+          assertSingleEnabledAccount(config, this.registry.getAllEntries());
+        } catch (err) {
+          if (previousStatus) this.registry.markStatus(entryId, previousStatus);
+          throw err;
+        }
+      }
       this.lifecycle.clearLock(entryId);
       // Status transitions to expired/banned/disabled make the account
       // unusable; reusing a pooled WS would just hit the same wall on the

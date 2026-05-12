@@ -71,7 +71,14 @@ export class AccountImportService {
         continue;
       }
 
-      const entryId = this.pool.addAccount(resolved.token, resolved.rt);
+      let entryId: string;
+      try {
+        entryId = this.pool.addAccount(resolved.token, resolved.rt);
+      } catch (err) {
+        failed++;
+        errors.push(err instanceof Error ? err.message : String(err));
+        continue;
+      }
       this.scheduler.scheduleOne(entryId, resolved.token);
 
       if (entry.label) {
@@ -139,7 +146,16 @@ export class AccountImportService {
       }
     }
 
-    const entryId = this.pool.addAccount(resolved.token, resolved.rt);
+    let entryId: string;
+    try {
+      entryId = this.pool.addAccount(resolved.token, resolved.rt);
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+        kind: "validation",
+      };
+    }
     this.scheduler.scheduleOne(entryId, resolved.token);
 
     // Cache quota from verification (so dashboard shows data immediately)
